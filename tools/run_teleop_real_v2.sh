@@ -12,7 +12,7 @@
 #          --config FILE (config/teleop_real.yaml; teleop_same_15cm.yaml: 1:1 within 15 cm;
 #                         teleop_center.yaml: hands 0.4 m apart, 1:1 within 20 cm;
 #                         teleop_center_rot.yaml: the same, and the wrist's rotation is followed)
-#          --arm-speed RAD_PER_S (the config's)
+#          --arm-speed RAD_PER_S (the config's)   --sides position|tracked (position; docs/14_left_right.md)
 #          --show none|rps (none)      --rps-mode fair|reader (fair)   V sign 1 s: play; keys G, M
 # Arms: the limits come from the config and are printed before the start;
 # they start from READY or from the home pose; if they are elsewhere the script offers to bring
@@ -24,7 +24,7 @@ cd "$REPO"
 
 [ $# -ge 1 ] && [[ "$1" != -* ]] || { sed -n 2,20p "$0"; exit 2; }
 TAG="$1"; shift
-ARMS=dry HANDS=mock DURATION=60 RVIZ=true SHOW=none RPS_MODE=fair CONFIG=config/teleop_real.yaml ARM_SPEED=
+ARMS=dry HANDS=mock DURATION=60 RVIZ=true SHOW=none RPS_MODE=fair CONFIG=config/teleop_real.yaml ARM_SPEED= SIDES=position
 while [ $# -gt 0 ]; do
   case "$1" in
     --arms) ARMS="$2"; shift ;;
@@ -34,6 +34,7 @@ while [ $# -gt 0 ]; do
     --show) SHOW="$2"; shift ;;
     --config) CONFIG="$2"; shift ;;
     --arm-speed) ARM_SPEED="$2"; shift ;;
+    --sides) SIDES="$2"; shift ;;
     --rps-mode) RPS_MODE="$2"; shift ;;
     *) echo "[!] unknown option $1"; exit 2 ;;
   esac
@@ -135,7 +136,7 @@ echo "[4/4] start: show both hands to the camera (logs in $LOG)"
   echo "[!] no wrist pose in 30 s; stopping"; kill -INT "$(cat "$LOG/launch.pid")" ) & WATCH=$!
 trap 'kill -TERM $REC $WATCH 2>/dev/null || true' EXIT
 STATUS=0
-bash -c 'echo $$ > "$1/launch.pid"; shift; exec ros2 launch "$@"' _ "$LOG" launch/teleop_real_v2.launch.py show:="$SHOW" rps_mode:="$RPS_MODE" config:="$CONFIG" ${ARM_SPEED:+arm_speed:="$ARM_SPEED"} \
+bash -c 'echo $$ > "$1/launch.pid"; shift; exec ros2 launch "$@"' _ "$LOG" launch/teleop_real_v2.launch.py show:="$SHOW" rps_mode:="$RPS_MODE" config:="$CONFIG" sides:="$SIDES" ${ARM_SPEED:+arm_speed:="$ARM_SPEED"} \
   arms:="$([ "$ARMS" = real ] && echo true || echo "$ARMS")" hands:="$HANDS" camera:="$LOG/ego_camera.yaml" \
   duration:="$DURATION" rviz:="$RVIZ" hand_repo:="$HAND_REPO" 2>&1 | tee "$LOG/launch.log" | grep --line-buffered -vE "pal_statistics|FIFO RT" || STATUS=$?
 kill -TERM $REC $WATCH 2>/dev/null || true

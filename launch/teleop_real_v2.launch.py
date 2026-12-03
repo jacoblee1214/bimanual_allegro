@@ -24,6 +24,7 @@ Arguments:
   hand_repo:=~/allegro_vision_teleop
   config:=config/teleop_real.yaml   speeds, radius, scale, joint box (config/teleop_same_15cm.yaml: 1:1)
   arm_speed:=<rad/s>         overrides the config's arm joint speed, follow node and bridge
+  sides:=position | tracked  how left and right are told apart (docs/14_left_right.md)
   show:=none | rps           rps: show/rps_node.py sits between the teleop and the bridges and plays
                              rock-paper-scissors (docs/11_ces_show_rps.md);  rps_mode:=fair | reader
 """
@@ -140,7 +141,10 @@ def _setup(context):
 
     banner = (f"ARMS {dict(sim='SIM', dry='DRY RUN', true='MOVING')[arg['arms']]}"
               f" / HANDS {'REAL: ' + arg['hands'].upper() if real_hands else 'SIM'}")
-    vision = [vision_python, str(REPO / "demo" / "demo_tracker_node_v3.py"), "--source", arg["source"],
+    if arg["sides"] not in ("position", "tracked"):
+        raise RuntimeError("sides must be position or tracked")
+    node = "demo_tracker_node_v4.py" if arg["sides"] == "tracked" else "demo_tracker_node_v3.py"
+    vision = [vision_python, str(REPO / "demo" / node), "--source", arg["source"],
               "--view", "ego", "--depth", "--fusion", "v3", "--banner", banner]
     if arg["gpu"] == "true":
         vision.append("--gpu")
@@ -174,6 +178,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("config", default_value=str(REPO / "config" / "teleop_real.yaml"),
                               description="settings YAML (config/teleop_real.yaml, config/teleop_same_15cm.yaml)"),
         DeclareLaunchArgument("arm_speed", default_value="", description="rad/s; overrides the config"),
+        DeclareLaunchArgument("sides", default_value="position",
+                              description="left/right by position in the picture, or tracked: by the hand's label, kept by tracking"),
         DeclareLaunchArgument("show", default_value="none", description="none, or rps: rock-paper-scissors"),
         DeclareLaunchArgument("rps_mode", default_value="fair", description="fair or reader"),
         DeclareLaunchArgument("rps_window", default_value="true", description="the scoreboard window"),
