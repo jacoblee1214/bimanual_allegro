@@ -144,7 +144,10 @@ def _setup(context):
     if arg["sides"] not in ("position", "tracked"):
         raise RuntimeError("sides must be position or tracked")
     node = "demo_tracker_node_v4.py" if arg["sides"] == "tracked" else "demo_tracker_node_v3.py"
+    if arg["big"] == "true":      # full-screen picture with large text, for an operator who stands
+        node = "demo_tracker_node_v5.py"
     vision = [vision_python, str(REPO / "demo" / node), "--source", arg["source"],
+              *(["--sides", arg["sides"]] if arg["big"] == "true" else []),
               *(["--view", "ego", "--depth", "--fusion", "v3"] if arg["depth"] == "true" else ["--view", "front"]),
               "--banner", banner]
     if arg["gpu"] == "true":
@@ -171,6 +174,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("arms", default_value="sim", description="sim, dry (read the real arms) or true (move them)"),
         DeclareLaunchArgument("hands", default_value="mock", description="mock, left, right or both: the real hands"),
         DeclareLaunchArgument("source", default_value="realsense", description="'realsense' or clip:<dir>"),
+        DeclareLaunchArgument("big", default_value="false",
+                              description="true: full-screen operator picture with large text (demo_tracker_node_v5.py)"),
         DeclareLaunchArgument("depth", default_value="true",
                               description="false: colour only, for a camera that faces the operator (USB 2 is enough)"),
         DeclareLaunchArgument("camera", default_value=str(REPO / "config" / "ego_camera.yaml"),

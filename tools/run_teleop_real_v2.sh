@@ -9,6 +9,7 @@
 #
 # Options: --arms sim|dry|real (dry)   --hands mock|left|right|both (mock)
 #          --duration S (60)           --no-rviz
+#          --big (full-screen camera picture with large text, for an operator who stands; Esc leaves full screen)
 #          --no-depth (colour only: for a hand camera that faces the operator; USB 2 is enough;
 #                      with config/teleop_wave.yaml the arms go left and right only)
 #          --config FILE (config/teleop_real.yaml; teleop_same_15cm.yaml: 1:1 within 15 cm;
@@ -26,13 +27,14 @@ cd "$REPO"
 
 [ $# -ge 1 ] && [[ "$1" != -* ]] || { sed -n 2,20p "$0"; exit 2; }
 TAG="$1"; shift
-ARMS=dry HANDS=mock DURATION=60 RVIZ=true SHOW=none RPS_MODE=fair CONFIG=config/teleop_real.yaml ARM_SPEED= SIDES=position DEPTH=true
+ARMS=dry HANDS=mock DURATION=60 RVIZ=true SHOW=none RPS_MODE=fair CONFIG=config/teleop_real.yaml ARM_SPEED= SIDES=position DEPTH=true BIG=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --arms) ARMS="$2"; shift ;;
     --hands) HANDS="$2"; shift ;;
     --duration) DURATION="$2"; shift ;;
     --no-rviz) RVIZ=false ;;
+    --big) BIG=true ;;             # full-screen picture with large text, for an operator who stands
     --no-depth) DEPTH=false ;;     # colour only: a camera facing the operator, USB 2 is enough
     --show) SHOW="$2"; shift ;;
     --config) CONFIG="$2"; shift ;;
@@ -143,7 +145,7 @@ echo "[4/4] start: show both hands to the camera (logs in $LOG)"
 "$VISION_PY" tools/record_stage.py --out "$LOG" > "$LOG/stage.log" 2>&1 & STAGE=$!
 trap 'kill -TERM $REC $WATCH $STAGE 2>/dev/null || true' EXIT
 STATUS=0
-bash -c 'echo $$ > "$1/launch.pid"; shift; exec ros2 launch "$@"' _ "$LOG" launch/teleop_real_v2.launch.py show:="$SHOW" rps_mode:="$RPS_MODE" config:="$CONFIG" sides:="$SIDES" depth:="$DEPTH" ${ARM_SPEED:+arm_speed:="$ARM_SPEED"} \
+bash -c 'echo $$ > "$1/launch.pid"; shift; exec ros2 launch "$@"' _ "$LOG" launch/teleop_real_v2.launch.py show:="$SHOW" rps_mode:="$RPS_MODE" config:="$CONFIG" sides:="$SIDES" depth:="$DEPTH" big:="$BIG" ${ARM_SPEED:+arm_speed:="$ARM_SPEED"} \
   arms:="$([ "$ARMS" = real ] && echo true || echo "$ARMS")" hands:="$HANDS" camera:="$LOG/ego_camera.yaml" \
   duration:="$DURATION" rviz:="$RVIZ" hand_repo:="$HAND_REPO" 2>&1 | tee "$LOG/launch.log" | grep --line-buffered -vE "pal_statistics|FIFO RT" || STATUS=$?
 kill -TERM $REC $WATCH $STAGE 2>/dev/null || true
