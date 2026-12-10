@@ -182,6 +182,12 @@ def _setup(context):
         actions.append(Node(package="rviz2", executable="rviz2", output="log",
                             arguments=["-d", str(REPO / "config" / ("demo_big.rviz" if split else "demo.rviz")),
                                        *(["-qwindowgeometry", split[1]] if split else [])]))
+        if split:                 # the window manager ignores the position RViz asks for
+            size, x, y = split[1].split("+")
+            actions.append(ExecuteProcess(name="place_rviz", output="log",
+                                          cmd=["python3", str(REPO / "tools" / "place_window.py"), "RViz", x, y, *size.split("x")]))
+            actions.append(ExecuteProcess(name="place_picture", output="log",
+                                          cmd=["python3", str(REPO / "tools" / "place_window.py"), "teleop", *split[0].split(",")]))
     return actions
 
 

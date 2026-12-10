@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from pathlib import Path
 
 import cv2
@@ -37,6 +38,7 @@ from vision.rotation_hold import hold_rotation  # noqa: E402
 WINDOW, SIZE = "teleop", (1440, 1080)
 MIRROR = abs((float(camera_roles.cameras().get("hand_yaw_deg", 0.0)) + 180) % 360 - 180) > 90
 FONT = cv2.FONT_HERSHEY_DUPLEX
+HELP = ("MOVE YOUR HANDS: THE ARMS FOLLOW", "OPEN AND CLOSE: THE FINGERS FOLLOW", "ONE CAMERA. NO GLOVE. NO MARKER.")
 PLACE = None                      # (x, y, w, h) of the window, or None for full screen
 FINGERS = (("T", 4, 2, 1.2, 1.9), ("I", 8, 5, 0.9, 1.9), ("M", 12, 9, 0.9, 1.9), ("R", 16, 13, 0.9, 1.9))
 
@@ -99,7 +101,7 @@ class BigDemoTrackerNode(v1.DemoTrackerNode):
         self._wake.set()
 
     def _show(self) -> None:
-        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL | cv2.WINDOW_GUI_NORMAL)      # no toolbar
         full = PLACE is None
         if full:
             cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
@@ -109,8 +111,16 @@ class BigDemoTrackerNode(v1.DemoTrackerNode):
         while True:
             self._wake.wait()
             self._wake.clear()
+            time.sleep(0.04)                                  # at most ~15 pictures a second: the tracking comes first
             frame, hands, raw = self._newest
-            cv2.imshow(WINDOW, big_picture(frame, hands, raw, v1.BANNER))
+            picture = big_picture(frame, hands, raw, v1.BANNER)
+            if PLACE is not None:                             # fill the window's shape: the picture, then what to do
+                canvas = np.full((max(SIZE[0] * (PLACE[3] - 70) // PLACE[2], SIZE[1]), SIZE[0], 3), 30, np.uint8)
+                canvas[:SIZE[1]] = picture
+                for k, line in enumerate(HELP):
+                    cv2.putText(canvas, line, (24, SIZE[1] + 90 + k * 90), FONT, 1.7, v1.WHITE, 3, cv2.LINE_AA)
+                picture = canvas
+            cv2.imshow(WINDOW, picture)
             if cv2.waitKey(1) & 0xFF in (27, ord("f"), ord("F")):
                 full = not full
                 cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN if full else cv2.WINDOW_NORMAL)
