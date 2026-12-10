@@ -10,4 +10,7 @@ home_q:
 follow: {lateral_only: true, max_joint_speed: 0.3, radius: 0.15, scale: 1.0, joint_box: 0.9}
 bridge: {max_joint_speed: 0.3, max_excursion: 0.9}
 
-hand: {alpha: 0.25, max_joint_speed: 3.0}
+# scaling: the operator/robot finger-length ratio, fixed. Left out, the retargeter measures it from the
+# first 5 s, and got 1.31-1.65 depending on what the hands did then; at 1.3 the robot's fingers stay half
+# bent under an open hand (tools/eval_retarget_clip.py on fixed_grasp, 2026-12-10).
+hand: {alpha: 0.25, max_joint_speed: 3.0, scaling: 1.65}

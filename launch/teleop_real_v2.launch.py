@@ -117,6 +117,7 @@ def _setup(context):
             ExecuteProcess(name=f"retarget_{side}",
                            cmd=[retarget_python, str(hand_repo / "retargeting_node_v3.py"),
                                 "--hand", side, "--no-undo-mirror", "--quiet",
+                                *(["--scaling", str(cfg["hand"]["scaling"])] if "scaling" in cfg["hand"] else []),
                                 "--ros-args", "-r", f"__ns:=/{side}", *hand_out],
                            output="screen"),
             ExecuteProcess(name=f"hand_bridge_{side}",
