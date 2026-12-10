@@ -62,7 +62,7 @@ def main() -> None:
     R_ac = np.array(profile.get_stream(rs.stream.accel).get_extrinsics_to(color).rotation).reshape(3, 3).T
     scale = profile.get_device().first_depth_sensor().get_depth_scale()
     align, tracker = rs.align(rs.stream.color), HandTracker(gpu=True)
-    accel, points = [], {name: [] for name, *_ in PHASES}
+    accel, points, pictures = [], {name: [] for name, *_ in PHASES}, {}
     try:
         for _ in range(30):
             pipe.wait_for_frames(3000)
@@ -91,6 +91,7 @@ def main() -> None:
                         cv2.circle(image, (int(u), int(v)), 10, (0, 255, 0), 3)
                 if len(found) == 2 and time.monotonic() > end - length + 1.0:       # the first second: getting there
                     points[name].append(np.mean(found, axis=0))
+                    pictures[name] = image.copy()
                 cv2.putText(image, f"{text}  ({end - time.monotonic():.0f}s)", (10, 30), 0, 0.7, (0, 0, 255), 2)
                 cv2.imshow("camera yaw", cv2.resize(image, (1280, 960)))
                 cv2.waitKey(1)
@@ -100,6 +101,13 @@ def main() -> None:
     if len(points["ready"]) < 20 or len(points["hold"]) < 20:
         say("양손이 충분히 보이지 않았습니다. 다시 해 주세요.")
         sys.exit(f"[!] both hands seen in {len(points['ready'])} still frames and {len(points['hold'])} hold frames: need 20 each")
+    out = REPO / "data" / "runs" / "camera_yaw"          # what was seen, to check the result against
+    out.mkdir(parents=True, exist_ok=True)
+    for name in ("ready", "hold"):
+        cv2.imwrite(str(out / f"{name}.jpg"), pictures[name])
+    np.savez(out / "points.npz", ready=np.array(points["ready"]), hold=np.array(points["hold"]), accel=np.array(accel))
+    print(f"hands' distance from the camera: {np.median(points['ready'], 0)[2]:.2f} m still -> {np.median(points['hold'], 0)[2]:.2f} m pushed"
+          f"  (pictures in {out})")
     yaw, length, vertical = yaw_from_push(np.median(points["ready"], 0), np.median(points["hold"], 0), R_ac @ np.mean(accel, 0))
     print(f"the hands went {length * 100:.0f} cm forward and {vertical * 100:+.0f} cm up")
     print(f"hand_yaw_deg: {yaw:.0f}   (0: camera looks the way the operator does; 180: it faces them; 90: from their right)")
