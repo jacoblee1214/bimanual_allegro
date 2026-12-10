@@ -129,7 +129,10 @@ def _setup(context):
         if real_arms:
             bridges.append(ExecuteProcess(
                 name=f"xarm_bridge_{side}",
-                cmd=[arm_python, str(REPO / "arm" / "xarm_bridge_node_v3.py"), "--side", side,
+                cmd=[arm_python, str(REPO / "arm" / ("xarm_bridge_node_v4.py" if "wrist_joint_speed" in cfg["bridge"]
+                                                       else "xarm_bridge_node_v3.py")), "--side", side,
+                     *(["--wrist-joint-speed", str(cfg["bridge"]["wrist_joint_speed"])]
+                       if "wrist_joint_speed" in cfg["bridge"] else []),
                      *(["--enable"] if arg["arms"] == "true" else []), "--duration", arg["duration"],
                      "--max-joint-speed", str(cfg["bridge"]["max_joint_speed"]),
                      "--max-excursion", str(cfg["bridge"]["max_excursion"]), "--ros-args", "-r", f"__ns:=/{side}"],
