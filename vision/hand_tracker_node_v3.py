@@ -93,7 +93,9 @@ class RealSenseColour:
 
     def __init__(self, size: tuple[int, int], fps: int = 30) -> None:
         import pyrealsense2 as rs
+        from vision import camera_roles
         self._pipe, cfg = rs.pipeline(), rs.config()
+        camera_roles.use(cfg)
         cfg.enable_stream(rs.stream.color, size[0], size[1], rs.format.bgr8, fps)
         intr = self._pipe.start(cfg).get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
         K = np.array([[intr.fx, 0.0, intr.ppx], [0.0, intr.fy, intr.ppy], [0.0, 0.0, 1.0]])

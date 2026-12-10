@@ -7,6 +7,7 @@ two hands are 0.4 m apart and each may move 0.2 m: without a limit they can meet
 runs its own follow node and does not know the other, so each keeps to its own side:
 
   --y-range LO HI   m, in the arm's base frame; the EEF target's y is clipped to this
+  --lateral-only    the EEF target keeps its start x and z: the arm goes left and right only (a wave)
                     after the --radius sphere.
   --max-rotation D  degrees; without --position-only, the EEF target is turned at most this
                     far from the orientation the node started with (docs/13_wrist_rotation.md).
@@ -58,6 +59,9 @@ def main() -> None:
         i = sys.argv.index("--max-rotation")
         max_rotation = np.radians(float(sys.argv[i + 1]))
         del sys.argv[i:i + 2]
+    lateral_only = "--lateral-only" in sys.argv
+    if lateral_only:
+        sys.argv.remove("--lateral-only")
     y_range = None
     if "--y-range" in sys.argv:
         i = sys.argv.index("--y-range")
@@ -95,6 +99,10 @@ def main() -> None:
                     if self._calm == SETTLE_FRAMES:      # latch the rotation reference now
                         self.follower._wrist_R0, self.follower._eef_R0 = R, R_eef
                     self.target = (self.target[0], R_eef)
+            if lateral_only and self.target is not None:
+                p = self.target[0].copy()
+                p[[0, 2]] = self._p_start[[0, 2]]
+                self.target = (p, self.target[1])
             if y_range is not None and self.target is not None:
                 self.target = (clip_y(self.target[0], *y_range), self.target[1])
             if max_rotation is not None and not self.position_only and self.target is not None:

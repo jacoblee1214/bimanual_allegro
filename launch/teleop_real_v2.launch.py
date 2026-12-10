@@ -80,7 +80,7 @@ def _setup(context):
                       *(["--max-rotation", str(follow["max_rotation_deg"])] if "max_rotation_deg" in follow else []),
                       "--max-joint-speed", str(follow["max_joint_speed"]), "--radius", str(follow["radius"]),
                       "--scale", str(follow["scale"]), "--joint-box", str(follow["joint_box"]),
-                      "--camera", arg["camera"]]
+                      "--camera", arg["camera"], *(["--lateral-only"] if follow.get("lateral_only") else [])]
         if "hand_gap" in cfg:       # keep each flange hand_gap / 2 from the middle between the bases
             inner = (cfg["base_distance"] - cfg["hand_gap"]) / 2.0
             follow_cmd += ["--y-range", *(("-1.0", str(inner)) if side == "right" else (str(-inner), "1.0"))]
@@ -145,7 +145,8 @@ def _setup(context):
         raise RuntimeError("sides must be position or tracked")
     node = "demo_tracker_node_v4.py" if arg["sides"] == "tracked" else "demo_tracker_node_v3.py"
     vision = [vision_python, str(REPO / "demo" / node), "--source", arg["source"],
-              "--view", "ego", "--depth", "--fusion", "v3", "--banner", banner]
+              *(["--view", "ego", "--depth", "--fusion", "v3"] if arg["depth"] == "true" else ["--view", "front"]),
+              "--banner", banner]
     if arg["gpu"] == "true":
         vision.append("--gpu")
     actions.append(ExecuteProcess(name="hand_tracker", cmd=vision, output="screen"))
@@ -170,6 +171,8 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("arms", default_value="sim", description="sim, dry (read the real arms) or true (move them)"),
         DeclareLaunchArgument("hands", default_value="mock", description="mock, left, right or both: the real hands"),
         DeclareLaunchArgument("source", default_value="realsense", description="'realsense' or clip:<dir>"),
+        DeclareLaunchArgument("depth", default_value="true",
+                              description="false: colour only, for a camera that faces the operator (USB 2 is enough)"),
         DeclareLaunchArgument("camera", default_value=str(REPO / "config" / "ego_camera.yaml"),
                               description="ego camera YAML with R_CB (tools/measure_camera_tilt.py)"),
         DeclareLaunchArgument("duration", default_value="60", description="s; everything stops then"),

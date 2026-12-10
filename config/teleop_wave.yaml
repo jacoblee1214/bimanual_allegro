@@ -1,0 +1,13 @@
+# teleop_wave.yaml — the arms go left and right only, from HOME, as the operator's hands do (a wave);
+# the fingers follow as always. For a hand camera that faces the operator, colour only
+# (tools/run_teleop_real_v2.sh --no-depth). HOME and the 15 cm reach are teleop_same_15cm.yaml's,
+# which ran on the real arms (s5).
+
+home_q:
+  left:  [-0.007, 0.204, -0.002, 1.189, 3.142, 0.520, 0.0]
+  right: [-0.267, 0.213, 0.291, 1.187, 3.161, 0.524, 3.072]
+
+follow: {lateral_only: true, max_joint_speed: 0.3, radius: 0.15, scale: 1.0, joint_box: 0.9}
+bridge: {max_joint_speed: 0.3, max_excursion: 0.9}
+
+hand: {alpha: 0.25, max_joint_speed: 3.0}

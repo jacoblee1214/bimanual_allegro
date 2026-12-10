@@ -9,6 +9,8 @@
 #
 # Options: --arms sim|dry|real (dry)   --hands mock|left|right|both (mock)
 #          --duration S (60)           --no-rviz
+#          --no-depth (colour only: for a hand camera that faces the operator; USB 2 is enough;
+#                      with config/teleop_wave.yaml the arms go left and right only)
 #          --config FILE (config/teleop_real.yaml; teleop_same_15cm.yaml: 1:1 within 15 cm;
 #                         teleop_center.yaml: hands 0.4 m apart, 1:1 within 20 cm;
 #                         teleop_center_rot.yaml: the same, and the wrist's rotation is followed)
@@ -24,13 +26,14 @@ cd "$REPO"
 
 [ $# -ge 1 ] && [[ "$1" != -* ]] || { sed -n 2,20p "$0"; exit 2; }
 TAG="$1"; shift
-ARMS=dry HANDS=mock DURATION=60 RVIZ=true SHOW=none RPS_MODE=fair CONFIG=config/teleop_real.yaml ARM_SPEED= SIDES=position
+ARMS=dry HANDS=mock DURATION=60 RVIZ=true SHOW=none RPS_MODE=fair CONFIG=config/teleop_real.yaml ARM_SPEED= SIDES=position DEPTH=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --arms) ARMS="$2"; shift ;;
     --hands) HANDS="$2"; shift ;;
     --duration) DURATION="$2"; shift ;;
     --no-rviz) RVIZ=false ;;
+    --no-depth) DEPTH=false ;;     # colour only: a camera facing the operator, USB 2 is enough
     --show) SHOW="$2"; shift ;;
     --config) CONFIG="$2"; shift ;;
     --arm-speed) ARM_SPEED="$2"; shift ;;
@@ -68,7 +71,7 @@ mkdir -p "$LOG"
 
 echo "[1/4] camera"
 USB="$("$VISION_PY" -c 'from vision import camera_roles; print(camera_roles.usb())')"
-[[ "$USB" == 3* ]] || { echo "[!] RealSense on USB '$USB': it must be on USB 3 (cable and port)"; exit 1; }
+[[ "$USB" == 3* || "$DEPTH" = false ]] || { echo "[!] RealSense on USB '$USB': it must be on USB 3 (cable and port), or run with --no-depth"; exit 1; }
 "$VISION_PY" tools/measure_camera_tilt.py --out "$LOG/ego_camera.yaml" > "$LOG/camera_tilt.txt" 2>&1 \
   || { cat "$LOG/camera_tilt.txt"; echo "[!] could not measure the camera tilt"; exit 1; }
 echo "  USB $USB; $(grep -E '^(pitch_down_deg|roll_deg|yaw_deg)' "$LOG/ego_camera.yaml" | tr '\n' ' ')"
@@ -140,7 +143,7 @@ echo "[4/4] start: show both hands to the camera (logs in $LOG)"
 "$VISION_PY" tools/record_stage.py --out "$LOG" > "$LOG/stage.log" 2>&1 & STAGE=$!
 trap 'kill -TERM $REC $WATCH $STAGE 2>/dev/null || true' EXIT
 STATUS=0
-bash -c 'echo $$ > "$1/launch.pid"; shift; exec ros2 launch "$@"' _ "$LOG" launch/teleop_real_v2.launch.py show:="$SHOW" rps_mode:="$RPS_MODE" config:="$CONFIG" sides:="$SIDES" ${ARM_SPEED:+arm_speed:="$ARM_SPEED"} \
+bash -c 'echo $$ > "$1/launch.pid"; shift; exec ros2 launch "$@"' _ "$LOG" launch/teleop_real_v2.launch.py show:="$SHOW" rps_mode:="$RPS_MODE" config:="$CONFIG" sides:="$SIDES" depth:="$DEPTH" ${ARM_SPEED:+arm_speed:="$ARM_SPEED"} \
   arms:="$([ "$ARMS" = real ] && echo true || echo "$ARMS")" hands:="$HANDS" camera:="$LOG/ego_camera.yaml" \
   duration:="$DURATION" rviz:="$RVIZ" hand_repo:="$HAND_REPO" 2>&1 | tee "$LOG/launch.log" | grep --line-buffered -vE "pal_statistics|FIFO RT" || STATUS=$?
 kill -TERM $REC $WATCH $STAGE 2>/dev/null || true
