@@ -2,8 +2,7 @@
 import numpy as np
 import pytest
 
-pytest.importorskip("xarm")
-from arm.xarm_bridge_node_v4 import limited_step  # noqa: E402
+from arm.step_limit import limited_step
 
 CAPS = np.array([0.003, 0.003, 0.003, 0.003, 0.006, 0.006, 0.006])   # 0.3 and 0.6 rad/s at 100 Hz
 

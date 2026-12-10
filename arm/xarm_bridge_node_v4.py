@@ -23,12 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from arm import xarm_bridge_node_v3 as v3  # noqa: E402
-
-
-def limited_step(step: np.ndarray, max_step: np.ndarray) -> tuple[np.ndarray, bool]:
-    """`step` scaled down as a whole until no joint exceeds its `max_step`; and whether it was."""
-    ratio = float((np.abs(step) / max_step).max())
-    return (step / ratio, True) if ratio > 1.0 else (step, False)
+from arm.step_limit import limited_step  # noqa: E402
 
 
 def main() -> None:
