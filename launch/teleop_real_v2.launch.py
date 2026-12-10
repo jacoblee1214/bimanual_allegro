@@ -29,6 +29,8 @@ Arguments:
                              rock-paper-scissors (docs/11_ces_show_rps.md);  rps_mode:=fair | reader
 """
 import os
+import re
+import subprocess
 from pathlib import Path
 
 import yaml
@@ -150,10 +152,17 @@ def _setup(context):
     if arg["sides"] not in ("position", "tracked"):
         raise RuntimeError("sides must be position or tracked")
     node = "demo_tracker_node_v4.py" if arg["sides"] == "tracked" else "demo_tracker_node_v3.py"
-    if arg["big"] == "true":      # full-screen picture with large text, for an operator who stands
+    split = None
+    if arg["big"] == "true":      # large picture with large text, for an operator who stands
         node = "demo_tracker_node_v5.py"
+        if arg["rviz"] == "true":  # the picture on the left half of the screen, RViz on the right half
+            m = re.search(r"primary (\d+)x(\d+)\+(\d+)\+(\d+)", subprocess.run(["xrandr"], capture_output=True, text=True).stdout)
+            if m:
+                sw, sh, sx, sy = (int(v) for v in m.groups())
+                split = (f"{sx},{sy},{sw // 2},{sh}", f"{sw // 2}x{sh}+{sx + sw // 2}+{sy}")
     vision = [vision_python, str(REPO / "demo" / node), "--source", arg["source"],
               *(["--sides", arg["sides"]] if arg["big"] == "true" else []),
+              *(["--window", split[0]] if split else []),
               *(["--view", "ego", "--depth", "--fusion", "v3"] if arg["depth"] == "true" else ["--view", "front"]),
               "--banner", banner]
     if arg["gpu"] == "true":
@@ -171,7 +180,8 @@ def _setup(context):
 
     if arg["rviz"] == "true":
         actions.append(Node(package="rviz2", executable="rviz2", output="log",
-                            arguments=["-d", str(REPO / "config" / "demo.rviz")]))
+                            arguments=["-d", str(REPO / "config" / ("demo_big.rviz" if split else "demo.rviz")),
+                                       *(["-qwindowgeometry", split[1]] if split else [])]))
     return actions
 
 

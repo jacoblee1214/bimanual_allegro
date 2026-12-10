@@ -8,7 +8,12 @@ With a hand camera that faces the operator (hand_yaw_deg over 90, vision/camera_
 picture is mirrored, so the operator's left hand is on the left, as in a mirror.
 Keys in the window: Esc or F leaves or enters full screen. Ctrl-C in the terminal stops as always.
 
-Same topics and arguments as v3/v4, plus --sides position|tracked (v3's or v4's naming).
+Under each hand's status, one bar per finger the robot has (thumb, index, middle, ring): how open
+the camera sees it. That is what the robot's fingers are being told.
+
+Same topics and arguments as v3/v4, plus --sides position|tracked (v3's or v4's naming) and
+--window X,Y,W,H (the window's place on the screen, e.g. the left half beside RViz; full screen
+without it).
 
 Usage (with .venv-vision; launch/teleop_real_v2.launch.py big:=true starts it):
     demo/demo_tracker_node_v5.py --source realsense --view ego --depth --fusion v3 --gpu --sides tracked
@@ -20,6 +25,7 @@ import threading
 from pathlib import Path
 
 import cv2
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import demo.demo_tracker_node as v1  # noqa: E402  (wraps HandTracker.detect, takes --banner)
@@ -31,6 +37,17 @@ from vision.rotation_hold import hold_rotation  # noqa: E402
 WINDOW, SIZE = "teleop", (1440, 1080)
 MIRROR = abs((float(camera_roles.cameras().get("hand_yaw_deg", 0.0)) + 180) % 360 - 180) > 90
 FONT = cv2.FONT_HERSHEY_DUPLEX
+PLACE = None                      # (x, y, w, h) of the window, or None for full screen
+FINGERS = (("T", 4, 2, 1.2, 1.9), ("I", 8, 5, 0.9, 1.9), ("M", 12, 9, 0.9, 1.9), ("R", 16, 13, 0.9, 1.9))
+
+
+def openness(world) -> list[float]:
+    """0 (closed) to 1 (open) per FINGERS: fingertip-to-wrist over knuckle-to-wrist distance, rescaled."""
+    out = []
+    for _, tip, base, closed, opened in FINGERS:
+        ratio = np.linalg.norm(world[tip] - world[0]) / max(np.linalg.norm(world[base] - world[0]), 1e-6)
+        out.append(float(np.clip((ratio - closed) / (opened - closed), 0.0, 1.0)))
+    return out
 
 
 def big_picture(frame, hands, raw_hands, banner: str):
@@ -47,12 +64,21 @@ def big_picture(frame, hands, raw_hands, banner: str):
             cv2.circle(big, p, 8, v1.YELLOW, -1, cv2.LINE_AA)
     cv2.rectangle(big, (0, 0), (w, 110), (30, 30, 30), -1)
     cv2.putText(big, banner, (24, 78), FONT, 2.2, v1.RED if "MOVING" in banner or "REAL" in banner else v1.WHITE, 4, cv2.LINE_AA)
-    cv2.rectangle(big, (0, h - 130), (w, h), (30, 30, 30), -1)
+    cv2.rectangle(big, (0, h - 250), (w, h), (30, 30, 30), -1)
     for k, side in enumerate(v1.SIDES):                       # left hand on the left of the screen
         hand = hands.get(side)
         seen = hand is not None and hand.wrist is not None
-        text = f"{side.upper()}  {'OK' if seen else 'NOT SEEN'}"
-        cv2.putText(big, text, (24 + k * w // 2, h - 40), FONT, 2.4, v1.GREEN if seen else v1.RED, 5, cv2.LINE_AA)
+        x0 = 24 + k * w // 2
+        cv2.putText(big, f"{side.upper()}  {'OK' if seen else 'NOT SEEN'}", (x0, h - 170), FONT, 2.2,
+                    v1.GREEN if seen else v1.RED, 5, cv2.LINE_AA)
+        values = openness(hand.world_landmarks) if hand is not None else [0.0] * len(FINGERS)
+        for j, ((name, *_), value) in enumerate(zip(FINGERS, values)):
+            x = x0 + j * 165
+            cv2.putText(big, name, (x, h - 50), FONT, 1.6, v1.WHITE, 3, cv2.LINE_AA)
+            cv2.rectangle(big, (x + 50, h - 130), (x + 140, h - 40), (90, 90, 90), 2)
+            if hand is not None:
+                top = int(h - 40 - 90 * value)
+                cv2.rectangle(big, (x + 50, top), (x + 140, h - 40), v1.GREEN if seen else v1.YELLOW, -1)
     if not any(h_ is not None for h_ in hands.values()):
         cv2.putText(big, "SHOW BOTH HANDS", (w // 2 - 420, h // 2), FONT, 3.0, v1.YELLOW, 6, cv2.LINE_AA)
     return big
@@ -74,8 +100,12 @@ class BigDemoTrackerNode(v1.DemoTrackerNode):
 
     def _show(self) -> None:
         cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
-        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
-        full = True
+        full = PLACE is None
+        if full:
+            cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+        else:
+            cv2.resizeWindow(WINDOW, PLACE[2], PLACE[3])
+            cv2.moveWindow(WINDOW, PLACE[0], PLACE[1])
         while True:
             self._wake.wait()
             self._wake.clear()
@@ -91,6 +121,10 @@ if __name__ == "__main__":
     if "--sides" in sys.argv:
         i = sys.argv.index("--sides")
         sides = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+    if "--window" in sys.argv:
+        i = sys.argv.index("--window")
+        PLACE = tuple(int(v) for v in sys.argv[i + 1].split(","))
         del sys.argv[i:i + 2]
     v5.DepthHandTrackerNode = BigDemoTrackerNode
     if sides == "tracked":
