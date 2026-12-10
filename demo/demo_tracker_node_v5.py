@@ -16,6 +16,7 @@ Usage (with .venv-vision; launch/teleop_real_v2.launch.py big:=true starts it):
 from __future__ import annotations
 
 import sys
+import threading
 from pathlib import Path
 
 import cv2
@@ -58,19 +59,31 @@ def big_picture(frame, hands, raw_hands, banner: str):
 
 
 class BigDemoTrackerNode(v1.DemoTrackerNode):
+    """The big picture is drawn and shown in its own thread, from the newest frame only, so a slow
+    screen never slows the tracking (b2, 2026-12-10: 14 fps with the drawing in the tracking loop)."""
+
     def __init__(self) -> None:
         super().__init__()
-        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
-        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
-        self._full = True
+        self._newest, self._wake = None, threading.Event()
+        threading.Thread(target=self._show, daemon=True).start()
 
     def publish(self, frame, hands, stamp) -> None:
         super().publish(frame, hands, stamp)
-        cv2.imshow(WINDOW, big_picture(frame, hands, v1._last_raw, v1.BANNER))
-        if cv2.waitKey(1) & 0xFF in (27, ord("f"), ord("F")):
-            self._full = not self._full
-            cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN,
-                                  cv2.WINDOW_FULLSCREEN if self._full else cv2.WINDOW_NORMAL)
+        self._newest = (frame.copy(), dict(hands), list(v1._last_raw))
+        self._wake.set()
+
+    def _show(self) -> None:
+        cv2.namedWindow(WINDOW, cv2.WINDOW_NORMAL)
+        cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN)
+        full = True
+        while True:
+            self._wake.wait()
+            self._wake.clear()
+            frame, hands, raw = self._newest
+            cv2.imshow(WINDOW, big_picture(frame, hands, raw, v1.BANNER))
+            if cv2.waitKey(1) & 0xFF in (27, ord("f"), ord("F")):
+                full = not full
+                cv2.setWindowProperty(WINDOW, cv2.WND_PROP_FULLSCREEN, cv2.WINDOW_FULLSCREEN if full else cv2.WINDOW_NORMAL)
 
 
 if __name__ == "__main__":
