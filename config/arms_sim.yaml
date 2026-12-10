@@ -11,4 +11,6 @@ arms:
     base_rpy: [0.0, 0.0, 0.0]
 # Flange (link_eef) -> Allegro base_link: not known yet, identity as a placeholder.
 hand_mount_xyz: [0.0, 0.0, 0.0]
-hand_mount_rpy: [0.0, 0.0, 0.0]
+# Yaw -90 deg, both sides: seen on the real robot at the home pose (stage camera, 2026-12-10), each hand has
+# its fingers along the flange axis, the back of the hand up and the thumb towards the other arm.
+hand_mount_rpy: [0.0, 0.0, -1.5708]
