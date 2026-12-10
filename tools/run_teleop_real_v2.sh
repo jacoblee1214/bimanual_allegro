@@ -67,13 +67,16 @@ LOG="$REPO/data/runs/$TAG"
 mkdir -p "$LOG"
 
 echo "[1/4] camera"
-USB="$("$VISION_PY" -c 'import pyrealsense2 as rs
-d = rs.context().query_devices()
-print(d[0].get_info(rs.camera_info.usb_type_descriptor) if len(d) else "none")')"
+USB="$("$VISION_PY" -c 'from vision import camera_roles; print(camera_roles.usb())')"
 [[ "$USB" == 3* ]] || { echo "[!] RealSense on USB '$USB': it must be on USB 3 (cable and port)"; exit 1; }
 "$VISION_PY" tools/measure_camera_tilt.py --out "$LOG/ego_camera.yaml" > "$LOG/camera_tilt.txt" 2>&1 \
   || { cat "$LOG/camera_tilt.txt"; echo "[!] could not measure the camera tilt"; exit 1; }
-echo "  USB $USB; $(grep -E '^(pitch_down_deg|roll_deg)' "$LOG/ego_camera.yaml" | tr '\n' ' ')(R5-R7: pitch 30)"
+echo "  USB $USB; $(grep -E '^(pitch_down_deg|roll_deg|yaw_deg)' "$LOG/ego_camera.yaml" | tr '\n' ' ')"
+# a camera that looks back at the operator sees their right hand on its left: name the hands by the hand itself
+if [ "$SIDES" = position ] && "$VISION_PY" -c 'import sys; from vision import camera_roles as c
+sys.exit(0 if abs((float(c.cameras().get("hand_yaw_deg", 0)) + 180) % 360 - 180) > 90 else 1)'; then
+  SIDES=tracked; echo "  hand camera faces the operator: left and right from the hand itself (--sides tracked)"
+fi
 
 echo "[2/4] arms: $ARMS ($LIMITS)"
 if [ "$ARMS" != sim ]; then

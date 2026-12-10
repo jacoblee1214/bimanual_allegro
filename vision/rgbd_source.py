@@ -86,7 +86,10 @@ class RealSenseRGBD:
                  fps: int = FPS) -> None:
         import pyrealsense2 as rs
 
+        from vision import camera_roles
+
         self._pipe, cfg = rs.pipeline(), rs.config()
+        camera_roles.use(cfg)
         cfg.enable_stream(rs.stream.color, colour_size[0], colour_size[1], rs.format.bgr8, fps)
         cfg.enable_stream(rs.stream.depth, depth_size[0], depth_size[1], rs.format.z16, fps)
         profile = self._pipe.start(cfg)

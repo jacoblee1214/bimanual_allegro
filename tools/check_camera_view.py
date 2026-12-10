@@ -29,7 +29,10 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", type=Path, default=REPO / "data" / "runs" / "camera_view.jpg")
     args = p.parse_args()
+    from vision import camera_roles
+
     pipe, cfg = rs.pipeline(), rs.config()
+    camera_roles.use(cfg)
     cfg.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
     cfg.enable_stream(rs.stream.depth, 424, 240, rs.format.z16, 30)
     cfg.enable_stream(rs.stream.accel)

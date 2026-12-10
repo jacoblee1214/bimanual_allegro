@@ -47,6 +47,13 @@ def mapping_from_up(up_cam: np.ndarray) -> np.ndarray:
     return np.vstack([x, y, z])
 
 
+def turned(R_cb: np.ndarray, yaw_deg: float) -> np.ndarray:
+    """R_CB for a camera that looks yaw_deg away from the operator's forward (camera_roles.py)."""
+    c, s = np.cos(np.radians(yaw_deg)), np.sin(np.radians(yaw_deg))
+    x, y, z = R_cb                                  # x: the camera's levelled viewing direction
+    return np.vstack([c * x - s * y, s * x + c * y, z])
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--seconds", type=float, default=2.0)
@@ -55,7 +62,10 @@ def main() -> None:
     p.add_argument("--out", type=Path, default=REPO / "config" / "ego_camera.yaml")
     args = p.parse_args()
 
+    from vision import camera_roles
+
     pipe, cfg = rs.pipeline(), rs.config()
+    camera_roles.use(cfg)
     cfg.enable_stream(rs.stream.color, args.width, args.height, rs.format.bgr8, 30)
     cfg.enable_stream(rs.stream.accel)
     profile = pipe.start(cfg)
@@ -77,7 +87,8 @@ def main() -> None:
 
     acc = np.array(samples)
     up_cam = R_ac @ acc.mean(axis=0)
-    R_cb = mapping_from_up(up_cam)
+    yaw = float(camera_roles.cameras().get("hand_yaw_deg", 0.0))
+    R_cb = turned(mapping_from_up(up_cam), yaw)
     down = -up_cam / np.linalg.norm(up_cam)
     pitch = np.degrees(np.arcsin(np.clip(down[2], -1, 1)))       # + = looking down
     roll = np.degrees(np.arctan2(-down[0], down[1]))
@@ -89,6 +100,7 @@ def main() -> None:
         "measured": time.strftime("%Y-%m-%d %H:%M"),
         "pitch_down_deg": round(float(pitch), 2),
         "roll_deg": round(float(roll), 2),
+        "yaw_deg": yaw,
         "gravity_m_s2": round(float(np.linalg.norm(acc.mean(0))), 3),
         "imu_samples": len(acc),
         "R_CB": [[round(float(v), 6) for v in row] for row in R_cb],

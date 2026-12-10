@@ -54,7 +54,10 @@ def main() -> None:
 
     out = REPO / "data" / "clips" / args.name
     out.mkdir(parents=True, exist_ok=True)
+    from vision import camera_roles
+
     pipe, cfg = rs.pipeline(), rs.config()
+    camera_roles.use(cfg)
     cfg.enable_stream(rs.stream.color, W, H, rs.format.bgr8, FPS)
     cfg.enable_stream(rs.stream.depth, dw, dh, rs.format.z16, FPS)
     profile = pipe.start(cfg)
