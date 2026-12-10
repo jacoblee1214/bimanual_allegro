@@ -11,7 +11,7 @@ Per side, as demo_v2.launch.py:
     demo/demo_tracker_node_v2.py (vision node v5, depth fusion v3)
       /<side>/wrist_pose -> arm/arm_follow_node_v6.py -> /<side>/arm/joint_states -> RViz
                                                        -> arm/xarm_bridge_node_v3.py (arms:=dry|true)
-      /<side>/allegro/vision/world_landmarks -> retargeting_node_v3.py -> hand/hand_bridge_node.py
+      /<side>/allegro/vision/world_landmarks -> hand/retarget_node_ego.py (the hand repo's retargeting_node_v3.py, guarded) -> hand/hand_bridge_node.py
                                               -> ros2_control: mock hand, or the real hand
 
 Arguments:
@@ -115,7 +115,7 @@ def _setup(context):
                 }.items(),
             ),
             ExecuteProcess(name=f"retarget_{side}",
-                           cmd=[retarget_python, str(hand_repo / "retargeting_node_v3.py"),
+                           cmd=[retarget_python, str(REPO / "hand" / "retarget_node_ego.py"),
                                 "--hand", side, "--no-undo-mirror", "--quiet",
                                 *(["--scaling", str(cfg["hand"]["scaling"])] if "scaling" in cfg["hand"] else []),
                                 "--ros-args", "-r", f"__ns:=/{side}", *hand_out],

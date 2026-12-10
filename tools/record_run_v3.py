@@ -10,6 +10,8 @@ record_run_v3.py — record_run.py plus the hands. CSV on stdout, one line per m
     <side>_hand_cmd,t,q1..q20     /<side>/allegro_hand_position_controller/commands (rad, controller order:
                                   thumb joint00-03, index 10-13, middle 20-23, ring 30-33, little 40-43)
     <side>_hand_meas,t,q1..q20    /<side>/joint_states (the hand's encoders, same order)
+    <side>_landmarks,t,x0,y0,z0..  /<side>/allegro/vision/world_landmarks (21 MediaPipe points, m; what the
+                                  retargeting gets -- tools/eval_retarget_run.py scores a run from these)
 
 t is seconds since the recorder started. tools/run_teleop_real.sh starts it; it stops on
 SIGINT or SIGTERM.
@@ -22,7 +24,7 @@ from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import PoseStamped
 from rclpy.qos import QoSProfile
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64MultiArray, String
+from std_msgs.msg import Float32MultiArray, Float64MultiArray, String
 
 SIDES = ("left", "right")
 HAND_JOINTS = [f"joint{f}{j}" for f in range(5) for j in range(4)]
@@ -54,6 +56,9 @@ def main() -> None:
                                  lambda m, k=f"{side}_diag": out(k, [m.data]), qos)
         node.create_subscription(Float64MultiArray, f"/{side}/allegro_hand_position_controller/commands",
                                  lambda m, k=f"{side}_hand_cmd": out(k, [f"{v:.4f}" for v in m.data]), qos)
+
+        node.create_subscription(Float32MultiArray, f"/{side}/allegro/vision/world_landmarks",
+                                 lambda m, k=f"{side}_landmarks": out(k, [f"{v:.4f}" for v in m.data]), qos)
 
         def hand_meas(m, k=f"{side}_hand_meas"):
             q = {n.removeprefix("ah_"): p for n, p in zip(m.name, m.position)}

@@ -14,7 +14,7 @@ the chirality check (is a left hand's shape reaching the left model), the measur
 how much the joints move from frame to frame while the human hand is open and still.
 
 Usage (with the hand repo's .venv-retarget):
-    ~/allegro_vision_teleop/.venv-retarget/bin/python tools/eval_retarget_clip.py data/results/hands_fixed_grasp.npz
+    ~/allegro_vision_teleop/.venv-retarget/bin/python tools/eval_retarget_clip.py data/results/hands_fixed_grasp.npz [--plain]
 """
 import os
 import sys
@@ -24,7 +24,9 @@ import numpy as np
 
 HAND_REPO = Path(os.environ.get("ALLEGRO_TELEOP_DIR", Path.home() / "allegro_vision_teleop"))
 sys.path.insert(0, str(HAND_REPO))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dexpilot_retarget import VisionDexPilotRetargeter  # noqa: E402
+from hand.retarget_guards import guarded  # noqa: E402
 
 #: name, fingertip, knuckle landmark; the robot's flexion joints (indices in CONTROLLER_JOINT_ORDER)
 FINGERS = (("thumb", 4, 2, (2, 3)), ("index", 8, 5, (5, 6, 7)), ("middle", 12, 9, (9, 10, 11)),
@@ -33,13 +35,15 @@ FINGERS = (("thumb", 4, 2, (2, 3)), ("index", 8, 5, (5, 6, 7)), ("middle", 12, 9
 
 def main() -> None:
     data = np.load(sys.argv[1], allow_pickle=True)
+    if "--plain" not in sys.argv:                              # as the launch runs it: hand/retarget_node_ego.py
+        guarded()
     for side in ("left", "right"):
         world = data[side]
         seen = np.isfinite(world[:, 0, 0])
         if seen.sum() < 100:
             print(f"== {side}: seen in {int(seen.sum())} frames only")
             continue
-        retargeter = VisionDexPilotRetargeter(hand_side=side, undo_mirror=False)
+        retargeter = VisionDexPilotRetargeter(hand_side=side, undo_mirror=False, scaling=1.65)
         q = np.array([retargeter(w.reshape(-1), metric=True) for w in world[seen]])
         w = world[seen]
         note = retargeter.chirality_note()
