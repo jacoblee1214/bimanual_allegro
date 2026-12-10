@@ -78,6 +78,8 @@ def _setup(context):
         follow_cmd = [arm_python, str(REPO / "arm" / "arm_follow_node_v7.py"),
                       *(["--position-only"] if follow.get("position_only", True) else []),
                       *(["--max-rotation", str(follow["max_rotation_deg"])] if "max_rotation_deg" in follow else []),
+                      *(["--rotation-speed", str(follow["rotation_speed_deg"])] if "rotation_speed_deg" in follow else []),
+                      *(["--rotation-alpha", str(follow["rotation_alpha"])] if "rotation_alpha" in follow else []),
                       "--max-joint-speed", str(follow["max_joint_speed"]), "--radius", str(follow["radius"]),
                       "--scale", str(follow["scale"]), "--joint-box", str(follow["joint_box"]),
                       "--camera", arg["camera"], *(["--lateral-only"] if follow.get("lateral_only") else [])]

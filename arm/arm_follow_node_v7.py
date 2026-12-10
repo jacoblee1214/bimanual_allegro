@@ -8,6 +8,10 @@ runs its own follow node and does not know the other, so each keeps to its own s
 
   --y-range LO HI   m, in the arm's base frame; the EEF target's y is clipped to this
   --lateral-only    the EEF target keeps its start x and z: the arm goes left and right only (a wave)
+  --rotation-speed D   deg/s; the wrist orientation that is followed turns no faster than this, so
+                    a frame that jumps (the palm estimate does, by up to 100 deg) moves it by one
+                    step only; then low-passed (--rotation-alpha A, 1 = no filter). As Robotic
+                    Telekinesis does for the arm target: clip the jump, then filter.
                     after the --radius sphere.
   --max-rotation D  degrees; without --position-only, the EEF target is turned at most this
                     far from the orientation the node started with (docs/13_wrist_rotation.md).
@@ -53,6 +57,17 @@ def limit_rotation(R: np.ndarray, R_start: np.ndarray, max_rad: float) -> np.nda
     return Rotation.from_rotvec(rel * (max_rad / angle)).as_matrix() @ R_start
 
 
+def smooth_rotation(R_slow, R: np.ndarray, max_step: float, alpha: float) -> np.ndarray:
+    """R_slow moved toward R: by `alpha` of the way, and by at most `max_step` rad."""
+    if R_slow is None:
+        return R
+    rotvec = Rotation.from_matrix(R @ R_slow.T).as_rotvec()
+    angle = np.linalg.norm(rotvec)
+    if angle < 1e-9:
+        return R_slow
+    return Rotation.from_rotvec(rotvec / angle * min(angle * alpha, max_step)).as_matrix() @ R_slow
+
+
 def main() -> None:
     max_rotation = None
     if "--max-rotation" in sys.argv:
@@ -62,6 +77,15 @@ def main() -> None:
     lateral_only = "--lateral-only" in sys.argv
     if lateral_only:
         sys.argv.remove("--lateral-only")
+    rotation_speed, rotation_alpha = None, 1.0
+    if "--rotation-speed" in sys.argv:
+        i = sys.argv.index("--rotation-speed")
+        rotation_speed = np.radians(float(sys.argv[i + 1]))
+        del sys.argv[i:i + 2]
+    if "--rotation-alpha" in sys.argv:
+        i = sys.argv.index("--rotation-alpha")
+        rotation_alpha = float(sys.argv[i + 1])
+        del sys.argv[i:i + 2]
     y_range = None
     if "--y-range" in sys.argv:
         i = sys.argv.index("--y-range")
@@ -75,6 +99,7 @@ def main() -> None:
             super().__init__(*a, **k)
             self._R_start = self.ik.fk(self.q)[1]
             self._calm, self._R_prev = 0, np.eye(3)
+            self._R_slow, self._t_slow = None, None
             if max_rotation is not None and not self.position_only:
                 self.get_logger().info(f"EEF turned at most {np.degrees(max_rotation):.0f} deg from the start")
             if y_range is not None:
@@ -85,6 +110,13 @@ def main() -> None:
 
         def _on_wrist(self, msg) -> None:
             engaged = self.counts[v6.Verdict.REENGAGE]
+            if rotation_speed is not None and not self.position_only:
+                o = msg.pose.orientation
+                t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+                self._R_slow = smooth_rotation(self._R_slow, Rotation.from_quat([o.x, o.y, o.z, o.w]).as_matrix(),
+                                               rotation_speed * min(max(t - (self._t_slow or t), 0.0), 0.2), rotation_alpha)
+                self._t_slow = t
+                o.x, o.y, o.z, o.w = (float(v) for v in Rotation.from_matrix(self._R_slow).as_quat())
             super()._on_wrist(msg)
             if max_rotation is not None and not self.position_only and self.target is not None:
                 o = msg.pose.orientation
