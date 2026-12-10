@@ -8,6 +8,8 @@ runs its own follow node and does not know the other, so each keeps to its own s
 
   --y-range LO HI   m, in the arm's base frame; the EEF target's y is clipped to this
   --lateral-only    the EEF target keeps its start x and z: the arm goes left and right only (a wave)
+  --wrist-joint-speed W   rad/s for joints 5-7 instead of --max-joint-speed: the three wrist joints carry
+                    little and must turn fast for the EEF to keep up with a hand that turns
   --rotation-speed D   deg/s; the wrist orientation that is followed turns no faster than this, so
                     a frame that jumps (the palm estimate does, by up to 100 deg) moves it by one
                     step only; then low-passed (--rotation-alpha A, 1 = no filter). As Robotic
@@ -77,6 +79,11 @@ def main() -> None:
     lateral_only = "--lateral-only" in sys.argv
     if lateral_only:
         sys.argv.remove("--lateral-only")
+    wrist_joint_speed = None
+    if "--wrist-joint-speed" in sys.argv:
+        i = sys.argv.index("--wrist-joint-speed")
+        wrist_joint_speed = float(sys.argv[i + 1])
+        del sys.argv[i:i + 2]
     rotation_speed, rotation_alpha = None, 1.0
     if "--rotation-speed" in sys.argv:
         i = sys.argv.index("--rotation-speed")
@@ -100,6 +107,11 @@ def main() -> None:
             self._R_start = self.ik.fk(self.q)[1]
             self._calm, self._R_prev = 0, np.eye(3)
             self._R_slow, self._t_slow = None, None
+            if wrist_joint_speed is not None:
+                speed = np.array(self.ik.max_joint_speed, dtype=float)
+                speed[4:7] = wrist_joint_speed
+                self.ik.max_joint_speed = speed
+                self.get_logger().info(f"wrist joints 5-7 up to {wrist_joint_speed:.2f} rad/s")
             if max_rotation is not None and not self.position_only:
                 self.get_logger().info(f"EEF turned at most {np.degrees(max_rotation):.0f} deg from the start")
             if y_range is not None:
