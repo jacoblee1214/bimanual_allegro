@@ -115,7 +115,7 @@ def _setup(context):
                 }.items(),
             ),
             ExecuteProcess(name=f"retarget_{side}",
-                           cmd=[retarget_python, str(REPO / "hand" / "retarget_node_ego_v4.py"),
+                           cmd=[retarget_python, str(REPO / "hand" / f"retarget_node_{os.environ.get('RETARGET_NODE', 'ego_v5')}.py"),
                                 "--hand", side, "--no-undo-mirror", "--quiet",
                                 "--smooth", str(cfg["hand"].get("smooth", 5)),
                                 "--input-ema", str(cfg["hand"].get("input_ema", 0.3)),
