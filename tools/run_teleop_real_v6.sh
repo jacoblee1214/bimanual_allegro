@@ -204,9 +204,10 @@ if [ "$DURATION" != "0" ]; then
     echo "[!] no wrist pose in 30 s; stopping"; kill -INT "$(cat "$LOG/launch.pid")" ) & WATCH=$!
 fi
 "$VISION_PY" tools/record_stage.py --out "$LOG" > "$LOG/stage.log" 2>&1 & STAGE=$!
+"$VISION_PY" tools/record_hand_video.py --out "$LOG" > "$LOG/hand_video.log" 2>&1 & HANDVID=$!
 RELAXED_ON_EXIT=false
 cleanup_run() {
-  kill -TERM ${REC:-} ${WATCH:-} ${STAGE:-} 2>/dev/null || true
+  kill -TERM ${REC:-} ${WATCH:-} ${STAGE:-} ${HANDVID:-} 2>/dev/null || true
   if [ "$RELAXED_ON_EXIT" = false ] && [ ${#REAL_HANDS[@]} -gt 0 ]; then
     RELAXED_ON_EXIT=true
     for _ in 1 2 3 4 5; do
@@ -234,8 +235,8 @@ fi
   arms:="$([ "$ARMS" = real ] && echo true || echo "$ARMS")" hands:="$HANDS" camera:="$LOG/ego_camera.yaml" \
   duration:="$DURATION" rviz:="$RVIZ" hand_repo:="$HAND_REPO" 2>&1 \
   | tee "$LOG/launch.log" | grep --line-buffered -vE "pal_statistics|FIFO RT" || STATUS=$?
-kill -TERM $REC ${WATCH:+$WATCH} $STAGE 2>/dev/null || true
-wait $REC $STAGE 2>/dev/null || true
+kill -TERM $REC ${WATCH:+$WATCH} $STAGE $HANDVID 2>/dev/null || true
+wait $REC $STAGE $HANDVID 2>/dev/null || true
 if [ "$RELAXED_ON_EXIT" = false ] && [ ${#REAL_HANDS[@]} -gt 0 ]; then
   RELAXED_ON_EXIT=true
   sleep 0.4

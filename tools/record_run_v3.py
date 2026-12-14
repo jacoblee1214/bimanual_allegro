@@ -17,6 +17,7 @@ t is seconds since the recorder started. tools/run_teleop_real.sh starts it; it 
 SIGINT or SIGTERM.
 """
 import signal
+import sys
 import time
 
 import rclpy
@@ -34,6 +35,7 @@ def main() -> None:
     rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = rclpy.create_node("record_run")  # one recorder at a time
     t0 = time.monotonic()
+    print(f"t0_monotonic {t0:.4f}", file=sys.stderr, flush=True)   # tools/hand_video_at.py lines the video up with it
     qos = QoSProfile(depth=50)
 
     def out(key, fields):
