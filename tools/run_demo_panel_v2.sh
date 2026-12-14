@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -eo pipefail
+cd "$(dirname "$0")/.."
+source /opt/ros/jazzy/setup.bash
+source "$HOME/v6f_manuse_teleoperation/install/setup.bash"
+if [[ -f "$HOME/xarm_ws/install/setup.bash" ]]; then source "$HOME/xarm_ws/install/setup.bash"; fi
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+if [[ $# == 0 || ( $# == 1 && $1 == --prepare-real ) ]]; then exec /usr/bin/python3 show/demo_panel_v2.py "$@"; fi
+[[ $# == 2 ]] || exit 2
+profile=$1
+mode=$2
+case "$profile" in home) [[ $mode == real ]] || exit 2; cfg=config/show_follow.yaml;; audience|follow|wrist) cfg=config/show_${profile}.yaml;; *) exit 2;; esac
+case "$mode" in replay|sim) export ROS_DOMAIN_ID=77;; real) export ROS_DOMAIN_ID=42;; *) exit 2;; esac
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/bimanual-demo-$UID.lock"
+flock -n 9 || { echo "Another demo is running."; exit 1; }
+tag="show_${profile}_${mode}_$(date +%Y%m%d_%H%M%S)_$$"
+# Reject existing robot pipelines sharing our command topics before starting another one.
+nodes="$(ros2 node list --no-daemon --spin-time 2)"
+if grep -Eq '^/(left|right)/' <<<"$nodes"; then echo "Another arm/hand pipeline is active on domain $ROS_DOMAIN_ID."; exit 1; fi
+if [[ $profile == home ]]; then
+    exec .venv-arm/bin/python tools/return_show_home.py
+fi
+if [[ $mode == replay ]]; then
+    tools/run_clip_sim_v2.sh "$tag" data/clips/ego_turns2 --config "$cfg" --duration 55
+    for side in left right; do
+        for topic in wrist hand_cmd hand_meas; do
+            grep -q "^${side}_${topic}," "data/runs/$tag/record.csv" || {
+                echo "Replay missing ${side}_${topic}. See data/runs/$tag/launch.log"; exit 1;
+            }
+        done
+    done
+    if grep -Eq 'Traceback|process has died' "data/runs/$tag/launch.log"; then
+        echo "Replay node exited with an error. See data/runs/$tag/launch.log"; exit 1
+    fi
+    exit 0
+fi
+arms=sim
+hands=mock
+launcher=tools/run_teleop_real_v5.sh
+if [[ $mode == real ]]; then
+    hand_repo="${ALLEGRO_TELEOP_DIR:-$HOME/allegro_vision_teleop}"
+    .venv-vision/bin/python - <<'CAMERA'
+import pyrealsense2 as rs
+from vision.camera_roles import cameras
+roles = cameras()
+selected = [dev for dev in rs.context().query_devices()
+            if dev.get_info(rs.camera_info.serial_number) == str(roles.get("hand"))]
+if len(selected) != 1 or "D456" not in selected[0].get_info(rs.camera_info.name) or roles.get("stage"):
+    raise SystemExit("복도 손 카메라(D456) 단독 설정을 확인하세요: config/cameras.local.yaml")
+print("손 입력: 복도 RealSense D456", flush=True)
+CAMERA
+    "$hand_repo/run_teleop_v4.sh" check --hand both
+    /usr/bin/python3 tools/robot_connections.py
+    "$launcher" --preflight --config "$cfg" --hands both
+    if [[ $profile == audience ]]; then
+        .venv-arm/bin/python tools/stage_audience.py
+    else
+        arms=real
+    fi
+    hands=both
+fi
+exec "$launcher" "$tag" --arms "$arms" --hands "$hands" --config "$cfg" --sides tracked --no-rviz

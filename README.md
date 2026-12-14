@@ -8,6 +8,8 @@ xArm7 두 대와 Allegro Hand V6 좌우 한 쌍으로 구성된 양팔 로봇 �
 
 지금 상태와 다음 할 일은 [docs/08_handoff_claude.md](docs/08_handoff_claude.md) 에 정리되어 있습니다.
 
+관객 정면 양손 시연과 일반 텔레옵은 `./tools/run_demo_panel_v4.sh`에서 선택합니다. [버튼과 자세 복귀 사용설명서](docs/17_show_operator_v3.md)
+
 ## 진행 순서
 
 1. 비전: 두 손 추적, 좌우 구분, 손목 자세 발행

@@ -1,0 +1,33 @@
+home_q:
+  left:
+  - -0.007
+  - 0.204
+  - -0.002
+  - 1.189
+  - 3.142
+  - 0.52
+  - 0.0
+  right:
+  - -0.267
+  - 0.213
+  - 0.291
+  - 1.187
+  - 3.161
+  - 0.524
+  - 3.072
+follow:
+  max_joint_speed: 0.3
+  radius: 0.15
+  scale: 1.0
+  joint_box: 0.9
+bridge:
+  max_joint_speed: 0.3
+  max_excursion: 0.9
+hand:
+  alpha: 0.32
+  max_joint_speed: 3.3
+  scaling: 1.65
+  smooth: 3
+  input_ema: 0.45
+  output_alpha: 0.38
+require_home: true

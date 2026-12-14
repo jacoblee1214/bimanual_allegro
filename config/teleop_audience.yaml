@@ -1,0 +1,8 @@
+# Audience on the base +X side. Rotate HOME 90 degrees about world -Y.
+# Flanges (base frame) at x=.32, y=-/+.15, z=.58 m. Only fingers follow.
+home_q:
+  left:  [-0.148805, -0.441638, -0.260024, 0.731186, 3.007666, 1.914036, 0.332113]
+  right: [-0.096884, -0.482420,  0.469441, 0.735419, 3.374192, 1.894241, 2.912597]
+follow: {position_only: true, max_joint_speed: 0.3, radius: 0.0, scale: 0.0, joint_box: 0.1}
+bridge: {max_joint_speed: 0.3, max_excursion: 0.1}
+hand: {alpha: 0.25, max_joint_speed: 3.0, scaling: 1.65}
