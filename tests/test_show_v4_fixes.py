@@ -80,7 +80,7 @@ def test_run_teleop_real_v6_wires_v3_home_preflight_and_v4_launch():
     assert "config/show_${profile}_v2.yaml" in panel_sh
 
     launch_py = (REPO / "launch" / "teleop_real_v4.launch.py").read_text()
-    assert "retarget_node_ego_v4.py" in launch_py
+    assert "RETARGET_NODE', 'ego_v5'" in launch_py   # v5 = v4 + the pinch refinement on the right hand
     assert "hand_bridge_node_v2.py" in launch_py
     assert "if not bridges and float(arg[\"duration\"]) > 0:" in launch_py
 
