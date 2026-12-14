@@ -1,0 +1,26 @@
+# show_wrist_v2.yaml — show_wrist.yaml with standalone-grade snappy hand response (6.0 rad/s, alpha 0.40/0.50).
+home_q:
+  left:  [-0.007, 0.204, -0.002, 1.189, 3.142, 0.520, 0.0]
+  right: [-0.267, 0.213,  0.291, 1.187, 3.161, 0.524, 3.072]
+follow:
+  max_joint_speed: 0.3
+  radius: 0.15
+  scale: 1.0
+  joint_box: 0.9
+  position_only: false
+  max_rotation_deg: 45
+  rotation_speed_deg: 75
+  rotation_alpha: 0.3
+  wrist_joint_speed: 0.42
+bridge:
+  max_joint_speed: 0.3
+  max_excursion: 0.9
+  wrist_joint_speed: 0.42
+hand:
+  alpha: 0.40
+  max_joint_speed: 6.0
+  scaling: 1.65
+  smooth: 3
+  input_ema: 0.50
+  output_alpha: 0.50
+require_home: true

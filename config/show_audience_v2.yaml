@@ -1,0 +1,20 @@
+# show_audience_v2.yaml — show_audience.yaml with standalone-grade snappy hand response (6.0 rad/s, alpha 0.40/0.50).
+home_q:
+  left:  [-0.148805, -0.441638, -0.260024, 0.731186, 3.007666, 1.914036, 0.332113]
+  right: [-0.096884, -0.482420,  0.469441, 0.735419, 3.374192, 1.894241, 2.912597]
+follow:
+  position_only: true
+  max_joint_speed: 0.3
+  radius: 0.0
+  scale: 0.0
+  joint_box: 0.1
+bridge:
+  max_joint_speed: 0.3
+  max_excursion: 0.1
+hand:
+  alpha: 0.40
+  max_joint_speed: 6.0
+  scaling: 1.65
+  smooth: 3
+  input_ema: 0.50
+  output_alpha: 0.50

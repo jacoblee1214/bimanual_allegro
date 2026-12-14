@@ -31,3 +31,6 @@ assets/wonik_logo.png
 
 # Machine-specific (robot IPs etc.): never in the public repository
 *.local.yaml
+
+# Built at run time from hand/modbus_recovery.c by tools/run_teleop_real_v6.sh
+*.so
